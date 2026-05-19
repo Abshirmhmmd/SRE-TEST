@@ -71,5 +71,11 @@ pipeline {
                 sh 'kubectl get svc -n akulaku'
             }
         }
+
+        stage('Cleanup Local Images') {
+            steps {
+                sh 'docker image prune -af'
+            }
+        }
     }
 }
