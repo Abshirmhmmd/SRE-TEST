@@ -2,19 +2,19 @@ pipeline {
     agent any
 
     environment {
-        IMAGE_NAME = 'akulaku-sre:test'
+        IMAGE_NAME = "abshir11/akulaku-sre:${BUILD_NUMBER}"
         KUBECONFIG = '/var/jenkins_home/.kube/config'
     }
 
     stages {
 
-        stage('Checkout') {
+        stage('Cloning Repository') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Build Maven') {
+        stage('Compiling Codes') {
             steps {
                 dir('app') {
                     sh 'mvn clean package -DskipTests'
@@ -22,11 +22,38 @@ pipeline {
             }
         }
 
-        stage('Docker Build') {
+        stage('Building Docker Image') {
             steps {
                 dir('app') {
                     sh "docker build -t ${IMAGE_NAME} ."
                 }
+            }
+        }
+
+        stage('Docker Login') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                }
+            }
+        }
+
+        stage('Push DockerHub') {
+            steps {
+                sh "docker push ${IMAGE_NAME}"
+            }
+        }
+
+        stage('Update Kubernetes Manifest') {
+            steps {
+                sh """
+                sed -i 's|image: .*|image: ${IMAGE_NAME}|g' k8s/deployment.yaml
+                """
             }
         }
 
