@@ -2,12 +2,12 @@ pipeline {
     agent any
 
     environment {
-        IMAGE_NAME = "akulaku-sre:test"
+        IMAGE_NAME = 'akulaku-sre:test'
     }
 
     stages {
 
-        stage('Clone') {
+        stage('Checkout') {
             steps {
                 checkout scm
             }
@@ -15,24 +15,30 @@ pipeline {
 
         stage('Build Maven') {
             steps {
-                sh 'mvn clean package -DskipTests'
+                dir('app') {
+                    sh 'mvn clean package -DskipTests'
+                }
             }
         }
 
         stage('Docker Build') {
             steps {
-                sh 'docker build -t $IMAGE_NAME .'
+                dir('app') {
+                    sh "docker build -t ${IMAGE_NAME} ."
+                }
             }
         }
 
         stage('Deploy Kubernetes') {
             steps {
-                sh 'kubectl apply -f ../k8s/'
+                sh 'kubectl apply -f k8s/namespace.yaml'
+                sh 'kubectl apply -f k8s/deployment.yaml -f k8s/service.yaml'
             }
         }
 
         stage('Verify') {
             steps {
+                sh 'kubectl rollout status deployment/springboot-app -n akulaku --timeout=120s'
                 sh 'kubectl get pods -n akulaku'
                 sh 'kubectl get svc -n akulaku'
             }
