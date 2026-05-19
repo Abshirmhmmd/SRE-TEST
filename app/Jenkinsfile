@@ -38,7 +38,11 @@ pipeline {
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
 
-                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    sh '''
+                    echo $DOCKER_PASS | docker login \
+                    -u $DOCKER_USER \
+                    --password-stdin
+                    '''
                 }
             }
         }
@@ -60,22 +64,43 @@ pipeline {
         stage('Deploy Kubernetes') {
             steps {
                 sh 'kubectl apply -f k8s/namespace.yaml'
-                sh 'kubectl apply -f k8s/deployment.yaml -f k8s/service.yaml'
+
+                sh '''
+                kubectl apply -f k8s/deployment.yaml
+                kubectl apply -f k8s/service.yaml
+                '''
             }
         }
 
-        stage('Verify') {
+        stage('Verify Deployment') {
             steps {
-                sh 'kubectl rollout status deployment/springboot-app -n akulaku --timeout=120s'
-                sh 'kubectl get pods -n akulaku'
+
+                sh '''
+                kubectl rollout status deployment/springboot-app \
+                -n akulaku --timeout=120s
+                '''
+
+                sh 'kubectl get pods -n akulaku -o wide'
+
                 sh 'kubectl get svc -n akulaku'
+
+                sh '''
+                kubectl describe deployment springboot-app \
+                -n akulaku
+                '''
             }
         }
+    }
 
-        stage('Cleanup Local Images') {
-            steps {
-                sh 'docker image prune -af'
-            }
+    post {
+        success {
+            echo 'Pipeline executed successfully!'
+        }
+        failure {
+            echo 'Pipeline failed!'
+        }
+        always {
+            sh 'docker image prune -af || true'
         }
     }
 }
