@@ -1,0 +1,41 @@
+pipeline {
+    agent any
+
+    environment {
+        IMAGE_NAME = "akulaku-sre:test"
+    }
+
+    stages {
+
+        stage('Clone') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build Maven') {
+            steps {
+                sh 'mvn clean package -DskipTests'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh 'docker build -t $IMAGE_NAME .'
+            }
+        }
+
+        stage('Deploy Kubernetes') {
+            steps {
+                sh 'kubectl apply -f ../k8s/'
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                sh 'kubectl get pods -n akulaku'
+                sh 'kubectl get svc -n akulaku'
+            }
+        }
+    }
+}
